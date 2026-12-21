@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "TLorentzVector.h"
 
-
+#include <stdexcept>
 using namespace ROOT::VecOps;
 using RNode = ROOT::RDF::RNode;
 using rvec_f = const RVec<float> &;
@@ -1070,7 +1070,7 @@ float min_DeltaPhi(float MET_phi, rvec_f Jet_phi, rvec_i GoodJet_idx)
   float min_dphi = 4;
   for(int i = 0; i < GoodJet_idx.size(); i++)
   {
-    float dphi = deltaPhi(MET_phi, Jet_phi[GoodJet_idx[i]]);
+    float dphi = std::abs(deltaPhi(MET_phi, Jet_phi[GoodJet_idx[i]]));
     if (dphi < min_dphi) min_dphi = dphi;
   }
   return min_dphi;
@@ -1370,7 +1370,63 @@ float GetBTagEventWeight_FixedWP(std::string btvFilePath, std::string effFilePat
 // ########################################################
 // ############## TopSelection ############################
 // ########################################################
+// Reconstruct the step-1 good jet collection
+// using the same selection as tools.get_jet
+/// funzioni aggiunte per correggere la differenza di indici tra jet e goodjet
+RVec<int> StepOne_GoodJet_idx(rvec_f Jet_pt, rvec_f Jet_eta, rvec_i Jet_jetId)
+{
+  RVec<int> ids;
+  for (int i = 0; i < Jet_pt.size(); i++)
+  {
+    if (Jet_jetId[i] && Jet_pt[i] > 25 && abs(Jet_eta[i]) < 2.5)
+    {
+      ids.emplace_back(i);
+    }
+  }
+  return ids;
+}
 
+
+// Reconstruct the step-1 good fatjet collection
+// using the same selection as tools.get_fatjet
+
+RVec<int> StepOne_GoodFatJet_idx(rvec_f FatJet_pt, rvec_f FatJet_eta, rvec_i FatJet_jetId)
+{
+  RVec<int> ids;
+  for (int i = 0; i < FatJet_pt.size(); i++)
+  {
+    if (FatJet_jetId[i] && FatJet_pt[i] > 200 && abs(FatJet_eta[i]) < 2.5)
+    {
+      ids.emplace_back(i);
+    }
+  }
+  return ids;
+}
+
+
+// Convert positions in the step-1 good-object collection
+// into original Jet/FatJet indices
+
+RVec<int> StepOneIdx_to_CollectionIdx(rvec_i TopCand_StepOnePos, rvec_i StepOneGoodObj_idx)
+{
+  RVec<int> ids;
+  for (int i = 0; i < TopCand_StepOnePos.size(); i++)
+  {
+    if (TopCand_StepOnePos[i] < 0)
+    {
+      ids.emplace_back(-1);
+    }
+    else if (TopCand_StepOnePos[i] >= StepOneGoodObj_idx.size())
+    {
+      throw std::runtime_error("StepOneIdx_to_CollectionIdx: position outside the step-1 good-object list, wrong step-1 selection for this production");
+    }
+    else
+    {
+      ids.emplace_back(StepOneGoodObj_idx[TopCand_StepOnePos[i]]);
+    }
+  }
+  return ids;
+}
 // Top Merged, FatJet over threshold of particleNet_TvsQCD
 RVec<int> select_TopMer(rvec_f FatJet_particleNet_TvsQCD, rvec_i GoodFatJet_idx, float wp)
 {
@@ -1711,16 +1767,15 @@ Int_t select_TopFlavourPattern(int nRes, int nMix, int nMer)
 {
   if (nRes==1 && nMix==0 && nMer==0)                                      return 1;
   else if (nRes<=1 && nMix==1 && nMer==0)                                 return 2;
-  else if ((nRes==0 && nMix==0 && nMer==1) || (nRes<=1 && nMix==1 && nMer==1)) return 3;
+  else if ((nRes<=1 && nMix==0 && nMer==1) || (nRes<=1 && nMix==1 && nMer==1)) return 3;
   else                                                                    return 0;
 }
-
 // 1 Resolved, 2 Mixed, 3 Merged, 0 if the numbers of candidates match none of the patterns
 Int_t select_2TopFlavourPattern(int nRes, int nMix, int nMer)
 {
   if (nRes >= 2 && nMix < 2 && nMer < 2)                                      return 10;
-  else if (nRes<=nMix && nMix>=2 && nMer<2)                                 return 11;
-  else if (nRes<=nMix && nMix<=nMer && nMer>=2)  return 12;
+  else if (nRes<=2 && nMix>=2 && nMer<2)                                 return 11;
+  else if (nRes<=2 && nMix<=2 && nMer>=2)  return 12;
   else                                                                    return 0;
 }
 
@@ -1761,17 +1816,17 @@ Int_t select_TopCategoryWithXT(rvec_i XTightTopMer_idx,         rvec_i XTightTop
   int flavourXT    = select_TopFlavourPattern(XTightTopRes_idx.size(),         XTightTopMix_idx.size(),         XTightTopMer_idx.size());
   int flavourTight = select_TopFlavourPattern(TightNOTXTightTopRes_idx.size(), TightNOTXTightTopMix_idx.size(), TightNOTXTightTopMer_idx.size());
   int flavourLoose = select_TopFlavourPattern(LooseNOTTightTopRes_idx.size(),  LooseNOTTightTopMix_idx.size(),  LooseNOTTightTopMer_idx.size());
-
   int flavour2XT    = select_2TopFlavourPattern(XTightTopRes_idx.size(),         XTightTopMix_idx.size(),         XTightTopMer_idx.size());
+  int flavour2T    = select_2TopFlavourPattern(TightNOTXTightTopRes_idx.size(),         TightNOTXTightTopMix_idx.size(),        TightNOTXTightTopMer_idx.size());
   
 
-
-
-  if (flavourXT > 0)         return flavourXT;          // 1-3
-  else if (flavour2XT > 0)    return flavour2XT;         //10-11-12
-  else if (flavourTight > 0) return 3 + flavourTight;   // 4-6
-  else if (flavourLoose > 0) return 6 + flavourLoose;   // 7-9
-  else                      return 13;
+  
+  if (flavourXT > 0)                    return flavourXT;
+  if (flavour2XT > 0)                   return flavour2XT;
+  if (flavourTight > 0)                 return 3 + flavourTight;
+  if (flavour2T > 0)                   return 3+flavour2T;
+  if (flavourLoose > 0)                 return 6 + flavourLoose;
+  return 16;
 }
 
 // Flavour of the selected top for the categories with XT: 1 Resolved, 2 Mixed, 3 Merged (categories 1-9),
@@ -1779,7 +1834,7 @@ Int_t select_TopCategoryWithXT(rvec_i XTightTopMer_idx,         rvec_i XTightTop
 // TopIsolation_NJets can be used unchanged with this flavour.
 Int_t TopFlavourOfCategoryWithXT(int EventTopCategory)
 {
-  if (EventTopCategory>=1 && EventTopCategory<=12) return (EventTopCategory-1)%3 + 1;
+  if (EventTopCategory>=1 && EventTopCategory<=15) return (EventTopCategory-1)%3 + 1;
   else                                            return 7;
 }
 
@@ -1808,6 +1863,9 @@ RVec<int> select_bestTopInCategoryWithXT(int EventTopCategory,
   else if (EventTopCategory==10) { candidates = XTightTopRes_idx;   scores = TopResolved_TopScore; }
   else if (EventTopCategory==11) { candidates = XTightTopMix_idx;   scores = TopMixed_TopScore; }
   else if (EventTopCategory==12) { candidates = XTightTopMer_idx;   scores = FatJet_particleNet_TvsQCD; }
+  else if (EventTopCategory==13) { candidates = TightNOTXTightTopRes_idx;  scores = TopResolved_TopScore;  }
+  else if (EventTopCategory==14) { candidates = TightNOTXTightTopMix_idx;  scores = TopMixed_TopScore; }
+  else if (EventTopCategory==15) { candidates = TightNOTXTightTopMer_idx;  scores = FatJet_particleNet_TvsQCD; }
 
 
   else
@@ -1824,7 +1882,7 @@ RVec<int> select_bestTopInCategoryWithXT(int EventTopCategory,
 
   int nTop;
 
-  if (EventTopCategory >= 10 && EventTopCategory <= 12)
+  if (EventTopCategory >= 10 && EventTopCategory <= 15)
       nTop = 2;
   else
       nTop = 1;
@@ -2363,6 +2421,7 @@ Int_t TopMatched_to_GenTop_with_dR(rvec_f TopGenTopPart_eta, rvec_f TopGenTopPar
 
 RVec<int> JetBTag_NotInsideBestTopCand_idx(rvec_i JetBTag_idx, rvec_i TopCand_idxJet0, rvec_i TopCand_idxJet1, rvec_i TopCand_idxJet2, int BestTopCand_idx)
 {
+  if (BestTopCand_idx < 0) return JetBTag_idx;
   int jet0 = TopCand_idxJet0[BestTopCand_idx];
   int jet1 = TopCand_idxJet1[BestTopCand_idx];
   int jet2 = TopCand_idxJet2[BestTopCand_idx];

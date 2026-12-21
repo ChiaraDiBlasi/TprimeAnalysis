@@ -18,7 +18,7 @@ ROOT.TH1.AddDirectory(False)
 import yaml
 import optparse
 import math
-
+from types import SimpleNamespace
 config = {}
 config_paths = os.environ.get('PWD')+'/../config/config.yaml'
 if os.path.exists(config_paths):
@@ -95,7 +95,8 @@ colors_bkg                          = ["#ffcc00", "#bebdb8", "#e42536", "#86c8dd
 masses = [10, 200, 300, 500, 1000]
 
 skip_missing_regions = True #AGGIUNTO
-signal_types = ["TBDM_s", "TBDM_ps", "TTDM_ps",  "TTDM_s", "TTto2LDM_s", "TTto2LDM_ps", "TWto2LDM_s", "TWto2LDM_ps", "TWDM_s", "TWDM_ps"] 
+combined_signal = "TBDM_TTDM_TW_s"
+signal_types = ["TBDM_s", "TBDM_ps", "TTDM_ps",  "TTDM_s", "TTto2LDM_s", "TTto2LDM_ps", "TWto2LDM_s", "TWto2LDM_ps", "TWDM_s", "TWDM_ps", combined_signal] 
 '''
 signal_colour = [
     "#BFFF00",  # 10 GeV
@@ -289,7 +290,7 @@ for dat in datasets:
             inSample["Data"].append(s)
         #MODIFICA EFFETTUATA QUI
         elif any(sig in s.label for sig in signal_types):
-            signal_key = "_".join(s.label.split("_")[:3])
+            signal_key = s.label.rsplit("_", 2)[0]
             if signal_key not in labels_dict_signal:
                 continue
             print("signals:", s.label)
@@ -301,7 +302,17 @@ for dat in datasets:
             inFile["bkg"].append(ROOT.TFile.Open(repohisto_tmp + s.label + ".root"))
             inSample["bkg"].append(s)
 
+if opt.era == "2024":
+    for mphi in masses:
+        label = f"{combined_signal}_mPhi{mphi}_mChi1_2024"
+        path = os.path.join(folder, "plots", f"{label}.root")
+        root_file = ROOT.TFile.Open(path)
+        if not root_file or root_file.IsZombie():
+            raise OSError(f"Impossibile aprire {path}")
 
+        inFilePath["signal"].append(path)
+        inFile["signal"].append(root_file)
+        inSample["signal"].append(SimpleNamespace(label=label))
 ### rebinning for MT ###
 MT_T_xbins          = array.array('d', [500, 600, 700, 800, 1000, 1400, 2000])
 PuppiMET_pt_xbins   = array.array('d', [200, 250, 300, 350, 400, 450, 500, 600, 850])
@@ -314,13 +325,19 @@ def MET_xbins(histo):
 
 
 #for v in vars:
-for v in [var for var in vars if var._name in ["PuppiMET_pt", "PuppiMET_T1_pt_nominal"]]:
+for v in [var for var in vars if var._name in ["PuppiMET_T1_pt_nominal"]]:
 # for v in [var for var in vars if var._name == "MT_T"]:
 # for v in [var for var in vars if var._name == "PuppiMET_T1_pt_nominal"]:
 # for v in [var for var in vars if var._name in ["LeadingFatJetPt_msoftdrop", "FatJet_msoftdrop_nominal"]]:
 # for v in [var for var in vars if var._name in ["MT_T", "PuppiMET_T1_pt_nominal"]]:
     #for r in regions.keys():
     for r in [   
+    "AH0lZR_NO_lepVeto",
+    "SL_NO_lepVeto",
+    "AH1lWR_NO_lepVeto",
+    "AH1lWR_NO_lepVeto"
+
+
     # Extra-tight
     "SRTop0fjetsResXT_tight_lepVeto",
     "SRTop0fjetsMixXT_tight_lepVeto",
@@ -330,30 +347,39 @@ for v in [var for var in vars if var._name in ["PuppiMET_pt", "PuppiMET_T1_pt_no
     "SRTopatleast1fjetsMerXT_tight_lepVeto",
 
     # Tight, escludendo extra-tight
-    "SRTopRes0fjets_tight_lepVeto",
-    "SRTopMix0fjets_tight_lepVeto",
-    "SRTopMer0fjets_tight_lepVeto",
-    "SRTopResatleast1fjets_tight_lepVeto",
-    "SRTopMixatleast1fjets_tight_lepVeto",
-    "SRTopMeratleast1fjets_tight_lepVeto",
+    #"SRTopRes0fjets_tight_lepVeto",
+    #"SRTopMix0fjets_tight_lepVeto",
+    #"SRTopMer0fjets_tight_lepVeto",
+    #"SRTopResatleast1fjets_tight_lepVeto",
+    #"SRTopMixatleast1fjets_tight_lepVeto",
+    #"SRTopMeratleast1fjets_tight_lepVeto",
 
     # Loose, escludendo tight
-    "SRTop0fjetsResLoose_tight_lepVeto",
-    "SRTop0fjetsMixLoose_tight_lepVeto",
-    "SRTop0fjetsMerLoose_tight_lepVeto",
-    "SRTopatleast1fjetsResLoose_tight_lepVeto",
-    "SRTopatleast1fjetsMixLoose_tight_lepVeto",
-    "SRTopatleast1fjetsMerLoose_tight_lepVeto",
+    #"SRTop0fjetsResLoose_tight_lepVeto",
+    #"SRTop0fjetsMixLoose_tight_lepVeto",
+    #"SRTop0fjetsMerLoose_tight_lepVeto",
+    #"SRTopatleast1fjetsResLoose_tight_lepVeto",
+    #"SRTopatleast1fjetsMixLoose_tight_lepVeto",
+    #"SRTopatleast1fjetsMerLoose_tight_lepVeto",
+    "SR2Top0fjetsResXT_tight_lepVeto",
+    "SR2Top0fjetsMixXT_tight_lepVeto",
+    "SR2Top0fjetsMerXT_tight_lepVeto",
+    "SR2Topatleast1fjetsResXT_tight_lepVeto",
+    "SR2Topatleast1fjetsMixXT_tight_lepVeto",
+    "SR2Topatleast1fjetsMerXT_tight_lepVeto",
+    "SR2Top0fjetsRes_tight_lepVeto",
+    "SR2Top0fjetsMix_tight_lepVeto",
+    "SR2Top0fjetsMer_tight_lepVeto",
+    "SR2Topatleast1fjetsRes_tight_lepVeto",
+    "SR2Topatleast1fjetsMix_tight_lepVeto",
+    "SR2Topatleast1fjetsMer_tight_lepVeto"
     ]:
-        if skip_missing_regions: #AGGIUNTO
-            missing = False #AGGIUNTO
-            for f in inFile["signal"] + inFile["bkg"]: #AGGIUNTO
-                if not f.Get(f"{v._name}_{r}_nominal"): #AGGIUNTO
-                    missing = True #AGGIUNTO
-                    break #AGGIUNTO
-
-            if missing:
-                print(f"Salto {v._name}, regione {r}: istogramma assente")
+        if skip_missing_regions:
+            histo_name = f"{v._name}_{r}_nominal"
+            mc_files = zip(inFile["signal"] + inFile["bkg"], inFilePath["signal"] + inFilePath["bkg"])
+            missing_input = next((path for f, path in mc_files if not f or f.IsZombie() or not f.Get(histo_name)), None)
+            if missing_input is not None:
+                print(f"Salto {v._name}, regione {r}: {histo_name} non disponibile in {missing_input}")
                 continue
         
     # for r in ["SRTop"]:
@@ -407,19 +433,14 @@ for v in [var for var in vars if var._name in ["PuppiMET_pt", "PuppiMET_T1_pt_no
                 tmp_                            = tmp.Rebin(len(MET_xbins(tmp))-1, histo_name+"_", MET_xbins(tmp))
                 tmp                             = copy.deepcopy(tmp_)
                 tmp.SetName(histo_name)
-            if len(samples[s.label][s.label]["ntot"]):
-                tmp.Scale(lumi)
-                tmp                             = copy.deepcopy(tmp)
-            else:
+            signal_key = s.label.rsplit("_", 2)[0]
+            sig_sample = signal_key.rsplit("_mPhi", 1)[0]
+
+            if sig_sample != combined_signal and not samples[s.label][s.label]["ntot"]:
                 continue
-            #MODIFICA EFFETTUATA QUI
-            sig_sample = "_".join(s.label.split("_")[:2]) #questo prende ad esempio solo TT_s
-            leg_label = labels_dict["_".join(s.label.split("_")[:3])] # così la label contiene anche la massa. NB il nome deve essere lo stesso che sta in labels_dict. Questo ad esempio prende TT_s_mPhi200
-            #leg_label                           = labels_dict["_".join(s.label.split("_")[:2])]
-            #MODIFICA EFFETTUATA QUI
-            sig_sample = "_".join(s.label.split("_")[:2]) #questo prende ad esempio solo TT_s
-            leg_label = labels_dict["_".join(s.label.split("_")[:3])] # così la label contiene anche la massa. NB il nome deve essere lo stesso che sta in labels_dict. Questo ad esempio prende TT_s_mPhi200
-            #leg_label                           = labels_dict["_".join(s.label.split("_")[:2])]
+
+            tmp.Scale(lumi)
+            leg_label = labels_dict[signal_key]                
             if scale_signals != 1:
                 tmp.Scale(scale_signals)                                        # scale signals for better visibility in the stack plots
             
@@ -640,7 +661,7 @@ for v in [var for var in vars if var._name in ["PuppiMET_pt", "PuppiMET_T1_pt_no
             #yMin            = yMin*0.5
         
         if v._name in ["LeadingFatJetPt_msoftdrop", "FatJet_msoftdrop_nominal"]:
-            if r=="AH":
+            if r in ("AH", "AH_loose_lepVeto"):
                 yMax        = 1300
                 yMin        = 0
             elif r=="AH1lWR":
@@ -666,7 +687,7 @@ for v in [var for var in vars if var._name in ["PuppiMET_pt", "PuppiMET_T1_pt_no
                 continue
 
 
-            repostack_www = f"{folder_www}stacks_XT/{r}/{sig}/"
+            repostack_www = f"{folder_www}stacks_XT/{sig}/{r}/"
             os.makedirs(repostack_www, exist_ok=True)
             
             canv_name       = "canvas_"+sig+"_"+v._name+"_"+r+"_"+"nominal"
@@ -696,6 +717,3 @@ for v in [var for var in vars if var._name in ["PuppiMET_pt", "PuppiMET_T1_pt_no
                                                     signals_factor      = scale_signals,
                                                     systErr             = systErr
                                                     )
-
-
-print(histo_bkg_dict.keys())

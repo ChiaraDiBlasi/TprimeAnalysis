@@ -47,6 +47,7 @@ parser.add_option(      '--printcutflow',       dest='printcutflow',        acti
 parser.add_option(      '--partsize',       dest='partsize',        type=int,    default=-1,                                  help='number of files to run for a given portion To use if you are doing the a-priori splitting option, together with firstfile  ')
 parser.add_option(      '--firstfile',       dest='firstfile',        type=int,    default=0,                                  help='fist file to run in the dataset, to use together with partsize')
 parser.add_option(      '--npart',       dest='npart',        type=int,    default=1,                                  help='part number of the dataset for the outfile, to use together with partsize')
+parser.add_option(      '--splitJEC',           dest='splitJEC',            action='store_true',    default=False,                                  help='with --syst: also the split JES/JER sources of the step-1 files (jer0-5, jesRegrouped_*, names found in the input); jer and jesTotal are kept (unclustEn for the MET is always there with --syst, independently of this option)')
 parser.add_option(      '--snapshot',           dest='snapshot',            action='store_true',    default=False,                                  help='instead of the histograms, save the preselected events (b-tag columns and weights, see branches) in <hist_folder>/snapshots/snap_<sample>.root; not with --syst')
 
 
@@ -421,16 +422,22 @@ def select_top(df, isMC, year):
                             .Define("nXTightTopMixed", "nTop(XTightTopMix_idx)")\
                             .Define("nXTightTopMerged", "nTop(XTightTopMer_idx)")
     
-    # EventTopCategory (see select_TopCategoryWithXT in postselection.h):
-    #   1-3 XT, 4-6 Tight-not-XT, 7-9 Loose-not-Tight (Resolved, Mixed, Merged), 10 else
-    # EventTopFlavour: 1 Resolved, 2 Mixed, 3 Merged for categories 1-9, 7 for category 10 (old "else" category,
-    # used by select_TopVar and TopIsolation_NJets)
-    df_topcategory = df_nTops.Define("EventTopCategory", "select_TopCategoryWithXT(XTightTopMer_idx, XTightTopMix_idx, XTightTopRes_idx, TightNOTXTightTopMer_idx, TightNOTXTightTopMix_idx, TightNOTXTightTopRes_idx, LooseNOTTightTopMer_idx, LooseNOTTightTopMix_idx, LooseNOTTightTopRes_idx)")\
-                             .Define("EventTopFlavour",  "TopFlavourOfCategoryWithXT(EventTopCategory)")
+    # Categories 1-9 select one top, 10-15 select two, 16 is the fallback.
+    # Use the same merged candidates for classification and index selection.
+    candidates = (
+        "XTightTopMer_idx, XTightTopMix_idx, XTightTopRes_idx, "
+        "TightNOTXTightTopMer_idx, TightNOTXTightTopMix_idx, TightNOTXTightTopRes_idx, "
+        "LooseNOTTightTopMer_idx, LooseNOTTightTopMix_idx, LooseNOTTightTopRes_idx"
+    )
+    df_topcategory = df_nTops.Define(
+        "EventTopCategory", f"select_TopCategoryWithXT({candidates})"
+    ).Define("EventTopFlavour", "TopFlavourOfCategoryWithXT(EventTopCategory)")
 
-    df_topselected = df_topcategory.Define("Top_idx",
-                                           "select_bestTopInCategoryWithXT(EventTopCategory, XTightTopMer_idx, XTightTopMix_idx, XTightTopRes_idx, TightNOTXTightTopMer_idx, TightNOTXTightTopMix_idx, TightNOTXTightTopRes_idx, LooseNOTTightTopMer_idx, LooseNOTTightTopMix_idx, LooseNOTTightTopRes_idx, TopMerged_TopScore_nominal, TopMixed_TopScore_nominal, TopResolved_TopScore_nominal)")
-    # return best top idx wrt category --> the idx is referred to the list of candidates fixed by the EventTopCategory
+    df_topselected = df_topcategory.Define(
+        "Top_idx",
+        f"select_bestTopInCategoryWithXT(EventTopCategory, {candidates}, "
+        "TopMerged_TopScore_nominal, TopMixed_TopScore_nominal, TopResolved_TopScore_nominal)",
+    )
     df_topvariables = df_topselected.Define("Top_pt", "select_TopVar(EventTopFlavour, Top_idx, FatJet_pt_nominal, TopMixed_pt_nominal, TopResolved_pt_nominal)")\
                         .Define("Top_eta", "select_TopVar(EventTopFlavour, Top_idx, FatJet_eta, TopMixed_eta, TopResolved_eta)")\
                         .Define("Top_phi", "select_TopVar(EventTopFlavour, Top_idx, FatJet_phi, TopMixed_phi, TopResolved_phi)")\
@@ -543,12 +550,17 @@ def add_TrotaScaleFactors(df, sampleflag, sample_process, TopSF_CorrLibFilePath)
 def add_BTagFixedWPScaleFactor(df, era, sample_process):
     # b-tag event weight with fixed WPs L/M/T (BTV multi-WP method), MC efficiency maps from BTagEfficiency/
     # only b jets are reweighted (c and light jets keep factor 1, see GetBTagEventWeight_FixedWP)
-    # each background uses its own map; the inclusive maps in the json are not used
+    # TT, TW and ZJetsToNuNu use their own map.
+    # QCD and WJets use the combined TT+TW+ZJetsToNuNu map
+    # to avoid low-statistics bins and negative/infinite weights.
+
     eff_names           = [c["name"] for c in json.load(open(BTagEff_CorrLibFilePath_dict[era]))["corrections"]]
-    if f"UParTAK4_efficiency_{sample_process}" in eff_names:
+    if sample_process in ["QCD", "WJets"]:
+        eff_name        = "UParTAK4_efficiency_TT_TW_ZJetsToNuNu"
+    elif f"UParTAK4_efficiency_{sample_process}" in eff_names:
         eff_name        = f"UParTAK4_efficiency_{sample_process}"
     else:
-        eff_name        = "UParTAK4_efficiency_TT"                          # no map for this process (e.g. TprimeToTZ): closest topology, top + real b jets
+        eff_name        = "UParTAK4_efficiency_TT"
     print("b-tag efficiency map: ", eff_name)
     return df.Define("SFbtag_nominal", f'GetBTagEventWeight_FixedWP("{BTV_CorrLibFilePath_dict[era]}", "{BTagEff_CorrLibFilePath_dict[era]}", "{eff_name}", GoodJet_idx, Jet_pt_nominal, Jet_eta, RVec<int>(Jet_hadronFlavour), Jet_btagUParTAK4B, btagUParTAK4B_looseWP_2024, btagUParTAK4B_mediumWP_2024, btagUParTAK4B_tightWP_2024)')
 
@@ -558,17 +570,13 @@ def defineWeights(df, sampleflag, sample_process):
             .Define("pdf_totalSF", "pdf_total_weights[0]")\
             .Define("pdf_totalUp", "pdf_total_weights[1]")\
             .Define("pdf_totalDown", "pdf_total_weights[2]")\
-            .Define("QCDScale_weights", "QCDScale_variations(LHEScaleWeight)")\
-            .Define("QCDScaleSF", "QCDScale_weights[0]")\
-            .Define("QCDScaleUp", "QCDScale_weights[1]")\
-            .Define("QCDScaleDown", "QCDScale_weights[2]")\
+            .Define("QCDScaleSF", "LHEScaleWeight[4]")\
             .Define("ISRSF", "1.f")\
             .Define("FSRSF", "1.f")\
-            .Define("PSWeight_weights", "PSWeight_variations(PSWeight)")\
-            .Define("ISRUp", "PSWeight_weights[1]")\
-            .Define("ISRDown", "PSWeight_weights[0]")\
-            .Define("FSRUp", "PSWeight_weights[3]")\
-            .Define("FSRDown", "PSWeight_weights[2]")
+            .Define("ISRUp",   "PSWeight.size() == 4 ? PSWeight[2] : 1.f")\
+            .Define("ISRDown", "PSWeight.size() == 4 ? PSWeight[0] : 1.f")\
+            .Define("FSRUp",   "PSWeight.size() == 4 ? PSWeight[3] : 1.f")\
+            .Define("FSRDown", "PSWeight.size() == 4 ? PSWeight[1] : 1.f")
         
         if "ZJets" in sample_process: 
             df = df.Define("NLOEW", "nloewcorrectionZ(1., GenPart_pdgId, GenPart_pt, GenPart_statusFlags)")
@@ -581,16 +589,53 @@ def defineWeights(df, sampleflag, sample_process):
         df = df
     return df
 
-def energetic_variations(df):
-    #  Da aggiungere variazione dei fatjet
-    df_sys = df.Vary(["Jet_pt_nominal", "Jet_mass_nominal", "FatJet_pt_nominal", "FatJet_mass_nominal", "PuppiMET_T1_pt_nominal_vec", "PuppiMET_T1_phi_nominal_vec", "TopMixed_pt_nominal", "TopResolved_pt_nominal", "TopMixed_mass_nominal", "TopResolved_mass_nominal",  "TopMixed_TopScore_nominal", "TopResolved_TopScore_nominal"], "RVec<RVec<RVec<float>>>{{Jet_pt_jerdown, Jet_pt_jerup}, {Jet_mass_jerdown, Jet_mass_jerup}, {FatJet_pt_jerdown, FatJet_pt_jerup}, {FatJet_mass_jerdown, FatJet_mass_jerup}, {PuppiMET_T1_pt_jerdown_vec, PuppiMET_T1_pt_jerup_vec}, {PuppiMET_T1_phi_jerdown_vec, PuppiMET_T1_phi_jerup_vec}, {TopMixed_pt_jerdown, TopMixed_pt_jerup}, {TopResolved_pt_jerdown, TopResolved_pt_jerup}, {TopMixed_mass_jerdown, TopMixed_mass_jerup}, {TopResolved_mass_jerdown, TopResolved_mass_jerup}, {TopMixed_TopScore_jerdown, TopMixed_TopScore_jerup}, {TopResolved_TopScore_jerdown, TopResolved_TopScore_jerup}}", variationTags=["down", "up"], variationName="jer")\
-               .Vary(["Jet_pt_nominal", "Jet_mass_nominal", "FatJet_pt_nominal", "FatJet_mass_nominal", "PuppiMET_T1_pt_nominal_vec", "PuppiMET_T1_phi_nominal_vec", "TopMixed_pt_nominal", "TopResolved_pt_nominal", "TopMixed_mass_nominal", "TopResolved_mass_nominal",  "TopMixed_TopScore_nominal", "TopResolved_TopScore_nominal"], "RVec<RVec<RVec<float>>>{{Jet_pt_jesTotaldown, Jet_pt_jesTotalup}, {Jet_mass_jesTotaldown, Jet_mass_jesTotalup}, {FatJet_pt_jesTotaldown, FatJet_pt_jesTotalup}, {FatJet_mass_jesTotaldown, FatJet_mass_jesTotalup}, {PuppiMET_T1_pt_jesTotaldown_vec, PuppiMET_T1_pt_jesTotalup_vec}, {PuppiMET_T1_phi_jesTotaldown_vec, PuppiMET_T1_phi_jesTotalup_vec}, {TopMixed_pt_jesTotaldown, TopMixed_pt_jesTotalup}, {TopResolved_pt_jesTotaldown, TopResolved_pt_jesTotalup}, {TopMixed_mass_jesTotaldown, TopMixed_mass_jesTotalup}, {TopResolved_mass_jesTotaldown, TopResolved_mass_jesTotalup}, {TopMixed_TopScore_jesTotaldown, TopMixed_TopScore_jesTotalup}, {TopResolved_TopScore_jesTotaldown, TopResolved_TopScore_jesTotalup}}", variationTags=["down", "up"], variationName="jesTotal")
-    return df_sys
+# energy-scale systematics: the nominal columns varied together, in the same order, for each source
+JEC_VARIED_COLUMNS  = ["Jet_pt", "Jet_mass", "FatJet_pt", "FatJet_mass", "PuppiMET_T1_pt", "PuppiMET_T1_phi", "TopMixed_pt", "TopResolved_pt", "TopMixed_mass", "TopResolved_mass", "TopMixed_TopScore", "TopResolved_TopScore"]
+MET_COLUMNS         = ["PuppiMET_T1_pt", "PuppiMET_T1_phi"]     # scalars in the step-1 files: varied through the RVec<float> <col>_<src><up/down>_vec
+
+def jec_sources(df):
+    # sources varied on all the columns of JEC_VARIED_COLUMNS: jer and jesTotal always; with --splitJEC also all the other
+    # <Jet_pt>_<src>up/down sources of the input (jer0-5, jesRegrouped_*, era-dependent names, e.g. _2023 / _2023BPix);
+    # sources varied on the MET only: unclustEn, always (with --syst), if in the input
+    sources     = ["jer", "jesTotal"]
+    met_only    = []
+    cols        = {str(c) for c in df.GetColumnNames()}
+    if all(f"{c}_unclustEn{t}" in cols for c in MET_COLUMNS for t in ("down", "up")):
+        met_only.append("unclustEn")
+    else:
+        print("WARNING: no PuppiMET_T1_pt/phi_unclustEn up/down in the input: no unclustEn variation")
+    if not opt.splitJEC:
+        return sources, met_only
+    for src in sorted({c[len("Jet_pt_"):-len("up")] for c in cols if c.startswith("Jet_pt_") and c.endswith("up")} - set(sources)):
+        missing = [f"{c}_{src}{t}" for c in JEC_VARIED_COLUMNS for t in ("down", "up") if f"{c}_{src}{t}" not in cols]
+        if missing:
+            print(f"ERROR: --splitJEC, source {src} without {missing}")
+            sys.exit(1)
+        sources.append(src)
+    return sources, met_only
+
+def nominal_column(c):
+    return f"{c}_nominal_vec" if c in MET_COLUMNS else f"{c}_nominal"
+
+def varied_column(c, src, t):
+    return f"{c}_{src}{t}_vec" if c in MET_COLUMNS else f"{c}_{src}{t}"
+
+def vary_source(df, src, columns):
+    expr = "RVec<RVec<RVec<float>>>{" + ", ".join("{" + varied_column(c, src, "down") + ", " + varied_column(c, src, "up") + "}" for c in columns) + "}"
+    return df.Vary([nominal_column(c) for c in columns], expr, variationTags=["down", "up"], variationName=src)
+
+def energetic_variations(df, sources, met_only):
+    for src in sources:
+        df = vary_source(df, src, JEC_VARIED_COLUMNS)
+    for src in met_only:
+        df = vary_source(df, src, MET_COLUMNS)
+    return df
 
 def SF_variations(df):
     df_sys = df.Vary("puWeight", "RVec<float>{puWeightDown, puWeightUp}", variationTags=["down", "up"], variationName="pu")\
                .Vary("pdf_totalSF", "RVec<float>{pdf_totalDown, pdf_totalUp}", variationTags=["down", "up"], variationName="pdf_total")\
-               .Vary("QCDScaleSF", "RVec<float>{QCDScaleDown, QCDScaleUp}", variationTags=["down", "up"], variationName="QCDScale")\
+               .Vary("QCDScaleSF", "RVec<float>{LHEScaleWeight[0], LHEScaleWeight[1], LHEScaleWeight[3], LHEScaleWeight[5], LHEScaleWeight[7], LHEScaleWeight[8]}",
+                     variationTags=["muR0p5muF0p5", "muR0p5muF1", "muR1muF0p5", "muR1muF2", "muR2muF1", "muR2muF2"], variationName="QCDScale")\
                .Vary("ISRSF", "RVec<float>{ISRDown, ISRUp}", variationTags=["down", "up"], variationName="ISR")\
                .Vary("FSRSF", "RVec<float>{FSRDown, FSRUp}", variationTags=["down", "up"], variationName="FSR")\
                .Vary("triggerSF", "RVec<float>{triggerSFDown, triggerSFUp}", variationTags=["down", "up"], variationName="triggerSF")
@@ -683,6 +728,17 @@ for d in datasets:
             print(chain[d.label][s.label])
         # df                  = ROOT.RDataFrame("Events", chain[d.label][s.label])
         df                  = ROOT.RDataFrame(tchains[d.label][s.label])
+        # Convert step-1 top candidate jet indices into original Jet/FatJet indices
+
+        df                  = df.Define("StepOneGoodJet_idx",        "StepOne_GoodJet_idx(Jet_pt, Jet_eta, RVec<int>(Jet_jetId))")\
+                                .Define("StepOneGoodFatJet_idx",     "StepOne_GoodFatJet_idx(FatJet_pt, FatJet_eta, RVec<int>(FatJet_jetId))")\
+                                .Redefine("TopResolved_idxJet0",     "StepOneIdx_to_CollectionIdx(TopResolved_idxJet0, StepOneGoodJet_idx)")\
+                                .Redefine("TopResolved_idxJet1",     "StepOneIdx_to_CollectionIdx(TopResolved_idxJet1, StepOneGoodJet_idx)")\
+                                .Redefine("TopResolved_idxJet2",     "StepOneIdx_to_CollectionIdx(TopResolved_idxJet2, StepOneGoodJet_idx)")\
+                                .Redefine("TopMixed_idxJet0",        "StepOneIdx_to_CollectionIdx(TopMixed_idxJet0, StepOneGoodJet_idx)")\
+                                .Redefine("TopMixed_idxJet1",        "StepOneIdx_to_CollectionIdx(TopMixed_idxJet1, StepOneGoodJet_idx)")\
+                                .Redefine("TopMixed_idxJet2",        "StepOneIdx_to_CollectionIdx(TopMixed_idxJet2, StepOneGoodJet_idx)")\
+                                .Redefine("TopMixed_idxFatJet",      "StepOneIdx_to_CollectionIdx(TopMixed_idxFatJet, StepOneGoodFatJet_idx)")        
         if sampleflag:
             df              = df.Define("triggerSF",        f'GetTriggerSF(PuppiMET_T1_pt_nominal, "{era}", "sf")')\
                                 .Define("triggerSFUp",      f'GetTriggerSF(PuppiMET_T1_pt_nominal, "{era}", "up")')\
@@ -691,12 +747,16 @@ for d in datasets:
         df                  = defineWeights(df, sampleflag, sample_process)
 
         if do_variations:
-            df              = df.Define("PuppiMET_T1_pt_jerdown_vec", "RVec<float>{ (float) PuppiMET_T1_pt_jerdown}").Define("PuppiMET_T1_phi_jerdown_vec", "RVec<float>{ (float) PuppiMET_T1_phi_jerdown}")\
-                                .Define("PuppiMET_T1_pt_jerup_vec", "RVec<float>{ (float) PuppiMET_T1_pt_jerup}").Define("PuppiMET_T1_phi_jerup_vec", "RVec<float>{ (float) PuppiMET_T1_phi_jerup}")\
-                                .Define("PuppiMET_T1_pt_jesTotaldown_vec", "RVec<float>{ (float) PuppiMET_T1_pt_jesTotaldown}").Define("PuppiMET_T1_phi_jesTotaldown_vec", "RVec<float>{ (float) PuppiMET_T1_phi_jesTotaldown}")\
-                                .Define("PuppiMET_T1_pt_jesTotalup_vec", "RVec<float>{ (float) PuppiMET_T1_pt_jesTotalup}").Define("PuppiMET_T1_phi_jesTotalup_vec", "RVec<float>{ (float) PuppiMET_T1_phi_jesTotalup}")
+            jec_src, jec_met_only = jec_sources(df)
+            for src in jec_src + jec_met_only:
+                if src not in variations:
+                    variations.append(src)          # written by savehisto (split sources after the usual ones)
+                for c in MET_COLUMNS:
+                    for t in ("down", "up"):
+                        df  = df.Define(f"{c}_{src}{t}_vec", f"RVec<float>{{ (float) {c}_{src}{t}}}")
+            print("energy-scale variations:", jec_src, "MET only:", jec_met_only)
             df              = SF_variations(df)
-            df              = energetic_variations(df)
+            df              = energetic_variations(df, jec_src, jec_met_only)        
         else:
             df              = df
         df_ismc             = df.Define("isMC", "isMC("+str(sampleflag)+")")
@@ -800,6 +860,14 @@ if do_histos:
                 else:
                     savehisto(d, h[label], regions_def, var, s_cut, outfile_dict[label], variations, do_variations, ntot_events)
             if len(var2d) != 0 :
+                print(d, "d")
+                
+                print(h_2D[label], "h_2D[label]")
+                print(regions_def, "regions_def")
+                print(var2d, "var2d")
+                print(outfile_dict[label], "outfile_dict[label]")
+                print(ntot_events, "ntot_events")
+
                 savehisto2d(d, h_2D[label], regions_def, var2d, outfile_dict[label], ntot_events)
             print(d.label + " histos saved, weightset " + label)
 if do_snapshot:

@@ -53,7 +53,7 @@ vars = []
 #vars.append(variable(name = "MET_pt", title= "p_{T}^{miss} [GeV]", nbins = 6, xmin = 200, xmax=800))
 #vars.append(variable(name = "MET_phi", title= "MET #phi", nbins = 6, xmin = -math.pi, xmax=math.pi))
 vars.append(variable(name = "PuppiMET_pt", title= "p_{T}^{miss}(Puppi) [GeV]", nbins = 12, xmin = 200, xmax=800))
-vars.append(variable(name = "PuppiMET_phi", title= "MET #phi (Puppi) [GeV]", nbins = 6, xmin = -math.pi, xmax=math.pi))
+#vars.append(variable(name = "PuppiMET_phi", title= "MET #phi (Puppi) [GeV]", nbins = 6, xmin = -math.pi, xmax=math.pi))
 vars.append(variable(name = "PuppiMET_T1_pt_nominal", title= "p_{T}^{miss}(Puppi) nominal [GeV]", nbins = 12, xmin = 250, xmax=850))
 vars.append(variable(name = "PuppiMET_T1_phi_nominal", title= "Puppi MET #phi nominal", nbins = 6, xmin = -math.pi, xmax=math.pi))
 
@@ -82,8 +82,8 @@ vars.append(variable(name="nXTightTopMixed",    title="# Top Candidate Mixed XT"
 vars.append(variable(name="nXTightTopMerged",   title="# Top Candidate Merged XT",   nbins=6, xmin=-0.5, xmax=5.5))
 #vars.append(variable(name = "nJet",                 title = "# Jet",                    nbins = 10, xmin = -0.5, xmax=9.5))
 #vars.append(variable(name = "nFatJet",              title = "# FatJet",                 nbins = 5,  xmin = -0.5, xmax=4.5))
-#vars.append(variable(name = "nGoodJet",             title = "# Good Jet",               nbins = 10, xmin = -0.5, xmax=9.5))
-#vars.append(variable(name = "nGoodFatJet",          title = "# Good FatJet",            nbins = 5,  xmin = -0.5, xmax=4.5))
+vars.append(variable(name = "nGoodJet",             title = "# Good Jet",               nbins = 10, xmin = -0.5, xmax=9.5))
+vars.append(variable(name = "nGoodFatJet",          title = "# Good FatJet",            nbins = 5,  xmin = -0.5, xmax=4.5))
 #vars.append(variable(name = "JetBTagScore",         title = "b-Jet Score",              nbins = 40, xmin = 0,    xmax=1, noUnOvFlowbin = True))
 #vars.append(variable(name = "nJetBtagLoose",        title = "# b-Jet (L) ",             nbins = 5,  xmin = -0.5, xmax = 4.5))
 #vars.append(variable(name = "nJetBtagMedium",       title = "# b-Jet (M)",              nbins = 5,  xmin = -0.5, xmax = 4.5))
@@ -101,12 +101,12 @@ vars.append(variable(name="nXTightTopMerged",   title="# Top Candidate Merged XT
 #vars.append(variable(name = "TopMerged_TopScore_nominal",       title= "Top Merged Score",      nbins = 40, xmin = 0, xmax=1, noUnOvFlowbin = True))
 
 
-vars.append(variable(name = "EventTopCategory", title= "Top Category", nbins = 13, xmin = 0.5, xmax = 13.5))
+#vars.append(variable(name = "EventTopCategory", title= "Top Category", nbins = 16, xmin = 0.5, xmax = 16.5))
 
 # vars.append(variable(name = "Top_truth", title= "Top Truth", nbins = 4, xmin = -0.5, xmax = 3.5, MConly = True))
 # vars.append(variable(name = "EventTopCategoryWithTruth", title= "Top Category (only true)", nbins = 4, xmin = 0.5, xmax = 4.5, MConly = True))
 #vars.append(variable(name = "Top_mass",         title= "Top mass [GeV]", nbins = 30, xmin = 100, xmax=250, noUnOvFlowbin = True))
-#vars.append(variable(name = "Top_pt",           title= "Top p_{T} [GeV]", nbins = 30, xmin = 100, xmax=1000, noUnOvFlowbin = True))
+vars.append(variable(name = "Top_pt",           title= "Top p_{T} [GeV]", nbins = 30, xmin = 100, xmax=1000, noUnOvFlowbin = True))
 #vars.append(variable(name = "Top_score",        title= "Top Score", nbins = 40, xmin = 0, xmax=1, noUnOvFlowbin = True))
 #vars.append(variable(name = "MT_T",             title= "M_{T} [GeV]", nbins = 30, xmin = 500, xmax=2000, noUnOvFlowbin = True))
 # vars.append(variable(name = "FatJet_msoftdrop_nominal", title= "FatJet m_{SD} [GeV]", nbins = 20, xmin = 70, xmax=110))
@@ -151,11 +151,11 @@ hltmu_filters = "(HLT_IsoMu24)"
 # singleLep   = "((nTightElectron == 1 && nVetoElectron == 1 && nTightMuon == 0 && nVetoMuon == 0 && " + TightElectron_Jets_minimumDistance + " && " + VetoElectron_Jets_minimumDistance + ")||(nTightElectron == 0 && nVetoElectron == 0 && nTightMuon == 1 && nVetoMuon == 1 && " + TightMuon_Jets_minimumDistance + " && " + VetoMuon_Jets_minimumDistance + "))"
 # singleMu    = "(nTightElectron == 0 && nVetoElectron == 0 && nTightMuon == 1 && nVetoMuon == 1 && " + TightMuon_Jets_minimumDistance + " && " + VetoMuon_Jets_minimumDistance + ")"
 # singleE     = "(nTightElectron == 1 && nVetoElectron == 1 && nTightMuon == 0 && nVetoMuon == 0 && " + TightElectron_Jets_minimumDistance + " && " + VetoElectron_Jets_minimumDistance + ")"
-singleLep   = "((nTightElectron == 1 && nVetoElectron == 1 && nTightMuon == 0 && nVetoMuon == 0)||(nTightElectron == 0 && nVetoElectron == 0 && nTightMuon == 1 && nVetoMuon == 1))"
+#singleLep   = "((nTightElectron == 1 && nVetoElectron == 1 && nTightMuon == 0 && nVetoMuon == 0)||(nTightElectron == 0 && nVetoElectron == 0 && nTightMuon == 1 && nVetoMuon == 1))"
 singleMu    = "(nTightElectron == 0 && nVetoElectron == 0 && nTightMuon == 1 && nVetoMuon == 1)"
 singleE     = "(nTightElectron == 1 && nVetoElectron == 1 && nTightMuon == 0 && nVetoMuon == 0)"
 SRPresel    = "PuppiMET_T1_pt_nominal>250 && MinDelta_phi>0.6 && (nVetoElectron==0 && nVetoMuon ==0) && nJetBtagLoose>0"
-
+singleLep  = "((nVetoElectron_tight ==1 && nVetoMuon_tight == 0)||(nVetoElectron_tight ==0 && nVetoMuon_tight == 1))"
 
 # ============================================================
 # LEPTON VETO DEFINITIONS
@@ -171,7 +171,7 @@ SRPresel    = "PuppiMET_T1_pt_nominal>250 && MinDelta_phi>0.6 && (nVetoElectron=
 # The dictionary values are C++ expressions interpreted
 # by ROOT.RDataFrame.Filter().
 # ============================================================
-
+"""
 lepVetos = {
 
     "NO": "1",
@@ -189,7 +189,15 @@ lepVetos = {
         "nVetoMuon_looseORtight == 0)"
     )
 }
+"""
+lepVetos = {
 
+    "NO": "1",
+
+    "tight": (
+        "(nVetoElectron_tight + nVetoMuon_tight == 0)"
+    )
+}
 # ============================================================
 # SIGNAL REGION PRESELECTION WITHOUT LEPTON VETO
 # ============================================================
@@ -461,6 +469,59 @@ SRregions = {
     "SR2Topatleast1fjetsXT":
         SRBase + " && EventTopCategory>=10 && EventTopCategory<=12 && nForwardJet>0",
 
+# aggiunte
+
+   # --------------------------------------------------------
+    # # Tight not Extra tight 2 Top - Resolved (category 10)
+    # --------------------------------------------------------
+
+    "SR2TopRes":
+        SRBase + " && EventTopCategory==13",
+
+    "SR2Top0fjetsRes":
+        SRBase + " && EventTopCategory==13 && nForwardJet==0",
+
+    "SR2Topatleast1fjetsRes":
+        SRBase + " && EventTopCategory==13 && nForwardJet>0",
+
+  # --------------------------------------------------------
+    # #  Tight not Extra tight 2 Top - Mixed (category 11)
+    # --------------------------------------------------------
+    "SR2TopMix":
+        SRBase + " && EventTopCategory==14",
+
+    "SR2Top0fjetsMix":
+        SRBase + " && EventTopCategory==14 && nForwardJet==0",
+
+    "SR2Topatleast1fjetsMix":
+        SRBase + " && EventTopCategory==14 && nForwardJet>0",
+
+ # --------------------------------------------------------
+    # #  Tight not Extra tight 2 Top - Merged (category 12)
+    # --------------------------------------------------------
+    "SR2TopMer":
+        SRBase + " && EventTopCategory==15",
+
+    "SR2Top0fjetsMer":
+        SRBase + " && EventTopCategory==15 && nForwardJet==0",
+
+    "SR2Topatleast1fjetsMer":
+        SRBase + " && EventTopCategory==15 && nForwardJet>0",
+
+ # --------------------------------------------------------
+    # #  Tight not Extra tight 2 Top - Inclusive
+    # --------------------------------------------------------
+
+
+    "SR2Top":
+        SRBase + " && EventTopCategory>=13 && EventTopCategory<=15",
+
+    "SR2Top0fjets":
+        SRBase + " && EventTopCategory>=13 && EventTopCategory<=15 && nForwardJet==0",
+
+    "SR2Topatleast1fjets":
+        SRBase + " && EventTopCategory>=13 && EventTopCategory<=15 && nForwardJet>0",
+
     # --------------------------------------------------------
     # AH CONTROL REGION
     # --------------------------------------------------------
@@ -473,28 +534,36 @@ SRregions = {
     "AHTight":
         "PuppiMET_T1_pt_nominal>250 && "
         "MinDelta_phi<0.6 && "
-        "nJetBtagMedium>0 && "
+        "nJetBtagLoose>0 && "
         "EventTopCategory>=4 && EventTopCategory<=6",
 
     "AHLoose":
         "PuppiMET_T1_pt_nominal>250 && "
         "MinDelta_phi<0.6 && "
-        "nJetBtagMedium>0 && "
+        "nJetBtagLoose>0 && "
         "EventTopCategory>=7 && EventTopCategory<=9",
 
     "AHXT":
     "PuppiMET_T1_pt_nominal>250 && "
     "MinDelta_phi<0.6 && "
-    "nJetBtagMedium>0 && "
+    "nJetBtagLoose>0 && "
     "EventTopCategory>=1 && EventTopCategory<=3",
 
     #2 Tops
 
-      "AH2TopXT":
+    "AH2TopXT":
     "PuppiMET_T1_pt_nominal>250 && "
     "MinDelta_phi<0.6 && "
-    "nJetBtagMedium>0 && "
+    "nJetBtagLoose>0 && "
     "EventTopCategory>=10 && EventTopCategory<=12",
+
+    #2 Tops tight not xt
+
+    "AH2Top":
+    "PuppiMET_T1_pt_nominal>250 && "
+    "MinDelta_phi<0.6 && "
+    "nJetBtagLoose>0 && "
+    "EventTopCategory>=13 && EventTopCategory<=15",
 
     # --------------------------------------------------------
     # SINGLE LEPTON CONTROL REGION
@@ -505,28 +574,35 @@ SRregions = {
         " && nJetBtagLoose>0 && "
         "PuppiMET_T1_pt_nominal>250",
 
+
     "SLTight":
-        singleLep +
-        " && nJetBtagMedium>0 && "
+        "PuppiMET_T1_pt_nominal>250 && " + singleLep +
+        " && nJetBtagLoose>0 && "
         "EventTopCategory>=4 && EventTopCategory<=6",
 
     "SLLoose":
-        singleLep +
-        " && nJetBtagMedium>0 && "
+        "PuppiMET_T1_pt_nominal>250 && " + singleLep +
+        " && nJetBtagLoose>0 && "
         "EventTopCategory>=7 && EventTopCategory<=9",
 
     "SLXT":
-    singleLep +
-    " && nJetBtagMedium>0 && "
+    "PuppiMET_T1_pt_nominal>250 && " + singleLep +
+    " && nJetBtagLoose>0 && "
     "EventTopCategory>=1 && EventTopCategory<=3",
 
     #2 Top
 
     "SL2TopXT":
-    singleLep +
-    " && nJetBtagMedium>0 && "
+    "PuppiMET_T1_pt_nominal>250 && " + singleLep +
+    " && nJetBtagLoose>0 && "
     "EventTopCategory>=10 && EventTopCategory<=12",
 
+    #2 Top tight not xt
+
+    "SL2Top":
+    "PuppiMET_T1_pt_nominal>250 && " + singleLep +
+    " && nJetBtagLoose>0 && "
+    "EventTopCategory>=13 && EventTopCategory<=15",
 
     # --------------------------------------------------------
     # W CONTROL REGION
@@ -539,35 +615,45 @@ SRregions = {
         "nJetBtagLoose==0 && "
         "PuppiMET_T1_pt_nominal>250",
 
+
     "AH1lWRTight":
-        singleLep +
+        "PuppiMET_T1_pt_nominal>250 && " + singleLep +
         " && nGoodJet>=3 && "
         "MT<=140 && "
-        "nJetBtagMedium==0 && "
+        "nJetBtagLoose==0 && "
         "EventTopCategory>=4 && EventTopCategory<=6",
 
     "AH1lWRLoose":
-        singleLep +
+        "PuppiMET_T1_pt_nominal>250 && " + singleLep +
         " && nGoodJet>=3 && "
         "MT<=140 && "
-        "nJetBtagMedium==0 && "
+        "nJetBtagLoose==0 && "
         "EventTopCategory>=7 && EventTopCategory<=9",
 
     "AH1lWRXT":
-    singleLep +
+    "PuppiMET_T1_pt_nominal>250 && " + singleLep +
     " && nGoodJet>=3 && "
     "MT<=140 && "
-    "nJetBtagMedium==0 && "
+    "nJetBtagLoose==0 && "
     "EventTopCategory>=1 && EventTopCategory<=3",
 
     #2 Top
 
     "AH1lWR2TopXT":
-    singleLep +
+    "PuppiMET_T1_pt_nominal>250 && " + singleLep +
     " && nGoodJet>=3 && "
     "MT<=140 && "
-    "nJetBtagMedium==0 && "
+    "nJetBtagLoose==0 && "
     "EventTopCategory>=10 && EventTopCategory<=12",
+
+    #2 Top tight not xt
+
+    "AH1lWR2Top":
+    "PuppiMET_T1_pt_nominal>250 && " + singleLep +
+    " && nGoodJet>=3 && "
+    "MT<=140 && "
+    "nJetBtagLoose==0 && "
+    "EventTopCategory>=13 && EventTopCategory<=15",
 
     # --------------------------------------------------------
     # Z CONTROL REGION
@@ -577,6 +663,7 @@ SRregions = {
         "PuppiMET_T1_pt_nominal>250 && "
         "MinDelta_phi>2.5 && "
         "nJetBtagLoose==0",
+
 
     "AH0lZRTight":
         "PuppiMET_T1_pt_nominal>250 && "
@@ -604,6 +691,14 @@ SRregions = {
     "MinDelta_phi>2.5 && "
     "nJetBtagLoose==0 && "
     "EventTopCategory>=10 && EventTopCategory<=12",
+
+    #2 Top tight not xt
+
+    "AH0lZR2Top":
+    "PuppiMET_T1_pt_nominal>250 && "
+    "MinDelta_phi>2.5 && "
+    "nJetBtagLoose==0 && "
+    "EventTopCategory>=13 && EventTopCategory<=15",
 }
 # ============================================================
 # CONTROL REGIONS

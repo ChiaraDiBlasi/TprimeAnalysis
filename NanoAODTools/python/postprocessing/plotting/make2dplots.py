@@ -30,15 +30,21 @@ with open("/afs/cern.ch/user/f/fscrivan/tDM/NanoAODTools/python/postprocessing/s
     filejson = json.load(f)
 
 
-folder = "/eos/user/f/fscrivan/tDM/postselector_results/2024/plots_2top/noTrotaSF/plots/"
+folder = "/eos/user/f/fscrivan/tDM/postselector_results/2024/plots_2top_phi/noTrotaSF/plots/"
+#folder = "/eos/user/c/cdiblasi/tDM/postselector_results/2024/postselector_outpath/noTrotaSF/plots/"
 samples = []
 filelist = []
 
 for filename in sorted(os.listdir(folder)):
     if not filename.endswith(".root"):
         continue
-
     label = filename[:-5]  # rimuove .root
+    if not label.startswith(("TT_", "TWminus", "TbarWplus", "QCD_", "WJets_", "ZJetsToNuNu_", "TBDM_", "TTDM_", "TWDM_")):
+        continue
+    if label.startswith("TBDM_TTDM"):
+        continue
+    
+
     if label not in sample_dict:
         raise KeyError(f"Campione non definito: {label}")
 
@@ -50,7 +56,7 @@ for filename in sorted(os.listdir(folder)):
 
 
 for wp in ["nTightTopMixedVsnTightTopMerged", "nXTightTopMixedVsnXTightTopMerged"]:
-    for t in ["SR0Res", "SR1Res", "SR2Res", "SRge2Res", "SRgt2Res"]:
+    for t in ["SR0Res", "SR1Res", "SRge2Res"]:
         canv = createcanv(f"{wp}_{t}")
 
         histogram_fin_bkg = ROOT.TH2D("", "", 6, -0.5, 5.5, 6, -0.5, 5.5)
@@ -62,23 +68,23 @@ for wp in ["nTightTopMixedVsnTightTopMerged", "nXTightTopMixedVsnXTightTopMerged
             print("Loading histogram:", histname, "from file:", filepath)
             file = ROOT.TFile.Open(filepath)
             hist = file.Get(histname)
+            if not hist:
+                raise KeyError(f"Istogramma {histname} mancante in {filepath}")
             xsec = sample.sigma if sample.sigma is not None else 1.0
             
             print(hist)
             hist.Scale(lumi)
             histogram_fin_bkg.Add(hist)
-            
-            if hist is None:
-                print(f"Histogram {histname} not found in file {filepath}")
-                continue
-            canv.Close()
             file.Close()
+            
+
         h1 = histogram_fin_bkg.Clone()
         #h1.Scale(1.0 / histogram_fin_bkg.Integral())
 
         cmsstyle.SetAlternative2DColor(h1, style=ROOT.gStyle)
 
         cmsstyle.cmsObjectDraw(h1,f"COLZ text")
+
         #cmsstyle.SaveCanvas(canv, f"/eos/user/f/fscrivan/www/tDM/plots/2024/efficiency/{wp}_{t}_bkg.png",  close=False)
         #cmsstyle.SaveCanvas(canv, f"/eos/user/f/fscrivan/www/tDM/plots/2024/efficiency/{wp}_{t}_bkg.pdf")
 
@@ -95,32 +101,54 @@ for wp in ["nTightTopMixedVsnTightTopMerged", "nXTightTopMixedVsnXTightTopMerged
             hist = file.Get(histname)
             xsec = sample.sigma if sample.sigma is not None else 1.0
             
-            hist.Scale(lumi)
-            if hist is None:
-                print(f"Histogram {histname} not found in file {filepath}")
-                continue
+            if not hist:
+                raise KeyError(f"Istogramma {histname} mancante in {filepath}")
+
+            
+            
             print(hist)
+            hist.Scale(lumi)
             histogram_fin[sample.label].Add(hist)
             h1 = histogram_fin[sample.label].Clone()
+            h1.Scale(1.0 / (lumi * sample.sigma * 1000))
+            #h1.GetZaxis().SetTitle("Efficiency")
+
             #h1.Scale(1.0 / histogram_fin[sample.label].Integral())
 
             cmsstyle.SetAlternative2DColor(h1, style=ROOT.gStyle)
 
             cmsstyle.cmsObjectDraw(h1,f"COLZ text")
             
-            #cmsstyle.SaveCanvas(canv, f"/eos/user/f/fscrivan/www/tDM/plots/2024/efficiency/{wp}_{t}_{sample.label}.png",  close=False)
-            #cmsstyle.SaveCanvas(canv, f"/eos/user/f/fscrivan/www/tDM/plots/2024/efficiency/{wp}_{t}_{sample.label}.pdf")
+            label = ROOT.TLatex()
+            label.SetNDC(True)
+            label.SetTextFont(42)
+            label.SetTextSize(0.025)
+
+            wp_label = "Extra Tight" if "XTight" in wp else "Tight"
+            label.DrawLatex(0.16, 0.86, sample.label)
+            label.DrawLatex(0.16, 0.82, t)
+            label.DrawLatex(0.16, 0.78, wp_label)
+            outdir = os.path.join(
+                "/eos/user/f/fscrivan/www/tDM/plots/2024/efficiency",
+                sample.label,
+            )
+            os.makedirs(outdir, exist_ok=True)
+            cmsstyle.SaveCanvas(
+                canv, os.path.join(outdir, f"{wp}_{t}.png"), close=False
+            )
+            cmsstyle.SaveCanvas(
+                canv, os.path.join(outdir, f"{wp}_{t}.pdf")
+            )
             canv.Close()
             file.Close()
 
         for i in range(1, histogram_fin_bkg.GetNbinsX()+1):
             for j in range(1, histogram_fin_bkg.GetNbinsY() + 1):
                 content = histogram_fin_bkg.GetBinContent(i, j)
-                if content > 0:
-                    histogram_fin_bkg.SetBinContent(i, j, content**0.5)
+                histogram_fin_bkg.SetBinContent(i, j, max(content, 0.0)**0.5)
 
         for k in histogram_fin.keys():
-            outdir = os.path.join("/eos/user/f/fscrivan/www/tDM/plots/2024", k, "significance")
+            outdir = os.path.join("/eos/user/f/fscrivan/www/tDM/plots/2024","significance", k)
             os.makedirs(outdir, exist_ok=True)
             canv = createcanv(f"{wp}_{t}_{k}_significance")
             hdf = cmsstyle.GetcmsCanvasHist(canv)
@@ -129,5 +157,21 @@ for wp in ["nTightTopMixedVsnTightTopMerged", "nXTightTopMixedVsnXTightTopMerged
             hist_significance.Divide(histogram_fin_bkg)
             cmsstyle.SetAlternative2DColor(hist_significance, style=ROOT.gStyle)
             cmsstyle.cmsObjectDraw(hist_significance, "COLZ text")
+            canv.cd()
+
+            label = ROOT.TLatex()
+            label.SetNDC(True)
+            label.SetTextFont(42)
+            label.SetTextSize(0.025)
+            wp_label = "Extra Tight" if "XTight" in wp else "Tight"
+
+            label.DrawLatex(0.16, 0.86, k)
+            label.DrawLatex(0.16, 0.82, t)
+            label.DrawLatex(0.16, 0.78, wp_label)
+            canv.cd()
+            label = ROOT.TLatex()
+            label.SetNDC(True)
+            label.SetTextFont(42)
+            label.SetTextSize(0.025)
             cmsstyle.SaveCanvas(canv, os.path.join(outdir, f"{wp}_{t}_significance.png"), close=False)
             cmsstyle.SaveCanvas(canv, os.path.join(outdir, f"{wp}_{t}_significance.pdf"))

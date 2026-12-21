@@ -64,6 +64,8 @@ def make_stack_with_ratio(canv_name, histo_bkg_dict, histo_data=None, histo_sign
     #MODIFICA QUI
     #pad1                = dicanv.cd(1)
     pad1 = dicanv.cd(1) if show_ratio else dicanv.cd()
+    dicanv.SetCanvasSize(1000, 600)
+    CMS.GetcmsCanvasHist(pad1).GetYaxis().SetTitleOffset(0.9)
     # hup                 = CMS.GetcmsCanvasHist(pad1)
     # hup.Draw("hist")
     # signals_factor      = 10
